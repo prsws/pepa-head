@@ -24,13 +24,15 @@ Settings (environment variables):
     HEAD_PORT         port to listen on      8200
     HEAD_TIMEOUT      seconds per call       29
     HEAD_LEDGER       where calls are noted  ledger/calls.jsonl
-    HEAD_LOG_BODIES   1 = also show and record what was asked and answered
+    HEAD_LOG_BODIES   1 = also record what was asked and answered, and show it
+                      on the console when someone is watching in a terminal
 """
 
 import asyncio
 import json
 import logging
 import os
+import sys
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -43,7 +45,7 @@ import uvicorn
 from fastapi import FastAPI, Request, Response
 
 # Changes are listed in CHANGELOG.md. Every ledger line carries this number.
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 log = logging.getLogger("pepa.head")
 
@@ -62,17 +64,22 @@ class Settings:
     ledger: Path = Path(__file__).parent / "ledger" / "calls.jsonl"
     # Off by default: these calls carry household conversations.
     log_bodies: bool = False
+    # Console copy of the same words. from_env() turns it on only in a terminal:
+    # as a service, the console is the system journal, a second copy to look after.
+    show_bodies: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
         env = os.environ
+        log_bodies = env.get("HEAD_LOG_BODIES", "0") == "1"
         return cls(
             upstream=env.get("HEAD_UPSTREAM", cls.upstream).rstrip("/"),
             host=env.get("HEAD_HOST", cls.host),
             port=int(env.get("HEAD_PORT", cls.port)),
             timeout=float(env.get("HEAD_TIMEOUT", cls.timeout)),
             ledger=Path(env.get("HEAD_LEDGER", cls.ledger)),
-            log_bodies=env.get("HEAD_LOG_BODIES", "0") == "1",
+            log_bodies=log_bodies,
+            show_bodies=log_bodies and sys.stderr.isatty(),
         )
 
 
@@ -226,6 +233,7 @@ class Head:
         if self.settings.log_bodies:
             line["asked"] = call.body.decode("utf-8", "replace")
             line["answered"] = reply.body.decode("utf-8", "replace")
+        if self.settings.show_bodies:
             context = json.dumps(asked.context, ensure_ascii=False) if asked.context else "(none)"
             said += f"\n  prompt:  {asked.prompt}\n  context: {context}\n  answer:  {_answer_text(answered)}"
         log.log(logging.INFO if reply.outcome == "ok" else logging.ERROR, said)

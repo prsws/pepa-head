@@ -9,6 +9,13 @@ the Head is an early build:
 The number lives in `head_proxy.py` (`__version__`). Released versions are
 tagged in Git as `v0.1.0`, `v0.2.0` and so on.
 
+## 0.1.1 (2026-12-29)
+
+- With `HEAD_LOG_BODIES=1`, the words are shown on the console only in a
+  terminal. As a service, they go to the ledger alone and not to the system
+  journal.
+- Adds `deploy/`: a systemd service, its settings file and install steps.
+
 ## 0.1.0 (2026-12-29)
 
 First numbered version.

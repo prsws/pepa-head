@@ -66,6 +66,9 @@ integration's External LLM Base URL to `http://<this-machine>:8200/v1`.
 > **The Head has no login of its own.** With `HEAD_HOST=0.0.0.0`, any device on
 > the network can use it. Keep it on a trusted home network.
 
+To keep it running on a Linux machine or container, see
+[deploy/INSTALL.md](deploy/INSTALL.md).
+
 ## Going around the Head
 
 If the Head is down or misbehaving, the calls that pass through it fail, even if
@@ -87,7 +90,7 @@ All are environment variables.
 | `HEAD_PORT` | Port to listen on | `8200` |
 | `HEAD_TIMEOUT` | Seconds allowed per call | `29` |
 | `HEAD_LEDGER` | Where calls are noted | `ledger/calls.jsonl` |
-| `HEAD_LOG_BODIES` | `1` also shows and records what was asked and answered | `0` |
+| `HEAD_LOG_BODIES` | `1` also records what was asked and answered | `0` |
 
 ## Endpoints
 
@@ -111,8 +114,9 @@ call, taken from the wording the Sensory Arm uses today, and a possible repeat,
 taken from timing alone.
 
 What was said is opt-in. It is left out by default, because these calls carry
-household conversations. `HEAD_LOG_BODIES=1` adds it, both to the ledger and to the
-console. Git ignores the ledger, so it stays on the machine that ran the Head.
+household conversations. `HEAD_LOG_BODIES=1` adds it to the ledger. It is also
+shown on the console, but only in a terminal, so a service does not leave a
+second copy in the system journal. Git ignores the ledger, so it stays on the machine that ran the Head.
 
 ## Tests
 

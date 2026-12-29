@@ -267,9 +267,24 @@ def test_console_shows_what_was_said_only_when_asked(head, caplog):
     assert "punt" in caplog.text and "cielo" not in caplog.text
 
     ask(head(log_bodies=True))
+    assert "cielo" not in caplog.text  # recorded, but not shown
+
+    ask(head(log_bodies=True, show_bodies=True))
     assert "prompt:  ¿Por qué el cielo es azul?" in caplog.text
     assert "context: (none)" in caplog.text
     assert "answer:  Por la dispersión." in caplog.text
+
+
+@pytest.mark.parametrize(
+    "log_bodies, in_a_terminal, shown", [("1", True, True), ("1", False, False), ("0", True, False)]
+)
+def test_words_are_shown_only_in_a_terminal(monkeypatch, log_bodies, in_a_terminal, shown):
+    monkeypatch.setenv("HEAD_LOG_BODIES", log_bodies)
+    monkeypatch.setattr("sys.stderr.isatty", lambda: in_a_terminal, raising=False)
+
+    settings = Settings.from_env()
+    assert settings.log_bodies == (log_bodies == "1")
+    assert settings.show_bodies == shown
 
 
 # --- Version ---
