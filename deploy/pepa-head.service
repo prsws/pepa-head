@@ -1,0 +1,29 @@
+[Unit]
+Description=Pepa Head
+Documentation=https://github.com/prsws/pepa-head
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=pepa-head
+Group=pepa-head
+WorkingDirectory=/opt/pepa-head
+EnvironmentFile=/etc/pepa-head.env
+ExecStart=/opt/pepa-head/.venv/bin/python head_proxy.py
+Restart=always
+RestartSec=5
+
+# The ledger lives in /var/lib/pepa-head, readable only by this service's user
+# (and root).
+StateDirectory=pepa-head
+StateDirectoryMode=0700
+UMask=0077
+
+# The Head needs to write its ledger and nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
