@@ -1,0 +1,28 @@
+# What the Head records about household calls stays on the machine that ran it.
+ledger/
+*.jsonl
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Editors and coding tools
+.idea/
+.junie/
+.claude/
+
+# macOS
+.DS_Store

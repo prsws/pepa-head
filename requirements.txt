@@ -1,0 +1,6 @@
+fastapi>=0.170
+httpx>=0.29
+uvicorn>=0.58
+
+# tests
+pytest>=9.2
