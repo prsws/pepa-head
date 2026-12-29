@@ -1,14 +1,16 @@
 """Tests for head_proxy.py. A fake model server stands in for the Mac Studio."""
 
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from head_proxy import Asked, Head, Settings, create_app, understand
+from head_proxy import Asked, Head, Settings, __version__, create_app, understand
 
 # The body PSA-H's external_llm tool sends: one user message, four fields.
 PSA_H_CALL = {
@@ -214,31 +216,49 @@ def test_unrecognised_calls_still_go_through(head, studio, odd):
     client = head()
     r = client.post("/v1/chat/completions", content=odd)
 
+    assert understand(odd).kind == "other"
     assert r.content == ANSWER
     assert studio.seen[0][3] == odd
-    assert ledger_lines(client)[0]["kind"] == "other"
+    assert ledger_lines(client)[0]["outcome"] == "ok"
 
 
-def test_a_punt_right_after_another_is_noted_as_a_possible_repeat(head, monkeypatch):
+def test_a_punt_right_after_another_is_shown_as_a_possible_repeat(head, monkeypatch, caplog):
+    caplog.set_level("INFO", "pepa.head")
     client = head()
     ask(client)
+    assert "repeat" not in caplog.text
+
     ask(client)
+    assert f"looks like a repeat of {ledger_lines(client)[0]['call_id']}" in caplog.text
+
+    caplog.clear()
     monkeypatch.setattr(Head, "REPEAT_WITHIN", 0)
     ask(client)
-
-    first, second, third = ledger_lines(client)
-    assert first["maybe_repeat_of"] is None
-    assert second["maybe_repeat_of"] == first["call_id"]
-    assert third["maybe_repeat_of"] is None
+    assert "repeat" not in caplog.text
 
 
-def test_memory_extraction_is_not_mistaken_for_a_repeat(head):
+def test_memory_extraction_is_not_mistaken_for_a_repeat(head, caplog):
+    caplog.set_level("INFO", "pepa.head")
     client = head()
     ask(client)
     client.post("/v1/chat/completions", content=body("You are a memory extraction assistant. ..."))
 
-    line = ledger_lines(client)[1]
-    assert (line["kind"], line["maybe_repeat_of"]) == ("memory_extraction", None)
+    assert "memory_extraction" in caplog.text
+    assert "repeat" not in caplog.text
+
+
+@pytest.mark.parametrize("log_bodies", [False, True])
+def test_ledger_holds_what_happened_and_no_guesses(head, log_bodies):
+    client = head(log_bodies=log_bodies)
+    ask(client)
+    ask(client)
+
+    facts = {
+        "head_version", "call_id", "at", "caller", "model", "outcome",
+        "status", "ms", "bytes_in", "bytes_out", "usage",
+    }
+    opted_in = {"asked", "answered"} if log_bodies else set()
+    assert all(set(line) == facts | opted_in for line in ledger_lines(client))
 
 
 def test_console_shows_what_was_said_only_when_asked(head, caplog):
@@ -250,3 +270,19 @@ def test_console_shows_what_was_said_only_when_asked(head, caplog):
     assert "prompt:  ¿Por qué el cielo es azul?" in caplog.text
     assert "context: (none)" in caplog.text
     assert "answer:  Por la dispersión." in caplog.text
+
+
+# --- Version ---
+
+
+def test_version_is_on_health_and_on_every_ledger_line(head):
+    client = head()
+    ask(client)
+
+    assert client.get("/health").json()["version"] == __version__
+    assert ledger_lines(client)[0]["head_version"] == __version__
+
+
+def test_changelog_starts_with_this_version():
+    changelog = (Path(__file__).parent / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert re.search(r"^## (\S+)", changelog, re.MULTILINE).group(1) == __version__

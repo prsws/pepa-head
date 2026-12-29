@@ -42,6 +42,9 @@ import httpx
 import uvicorn
 from fastapi import FastAPI, Request, Response
 
+# Changes are listed in CHANGELOG.md. Every ledger line carries this number.
+__version__ = "0.1.0"
+
 log = logging.getLogger("pepa.head")
 
 
@@ -197,15 +200,18 @@ class Head:
     def record(
         self, call: Call, asked: Asked, reply: Reply, seconds: float, repeat_of: str | None
     ) -> None:
-        """Append one line per call to the ledger, and say it on the console."""
+        """Append one line per call to the ledger, and say it on the console.
+
+        The ledger holds only what came in and what went out. What the Head
+        makes of a call (its kind, a possible repeat) is a guess, so it is said
+        on the console and left out of the ledger.
+        """
         answered = _as_json(reply.body)
         line = {
+            "head_version": __version__,
             "call_id": call.id,
             "at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
             "caller": call.caller,
-            "kind": asked.kind,
-            "context_keys": sorted(asked.context) if asked.context else [],
-            "maybe_repeat_of": repeat_of,
             "model": _as_json(call.body).get("model"),
             "outcome": reply.outcome,
             "status": reply.status,
@@ -265,10 +271,13 @@ def create_app(settings: Settings) -> FastAPI:
         # trust_env=False: ignore proxy variables; this is house traffic.
         async with httpx.AsyncClient(timeout=None, trust_env=False) as client:
             app.state.head = Head(settings, client)
-            log.info("Head listening on %s:%s -> %s", settings.host, settings.port, settings.upstream)
+            log.info(
+                "Head %s listening on %s:%s -> %s",
+                __version__, settings.host, settings.port, settings.upstream,
+            )
             yield
 
-    app = FastAPI(title="Pepa Head", lifespan=lifespan)
+    app = FastAPI(title="Pepa Head", version=__version__, lifespan=lifespan)
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> Response:
@@ -291,7 +300,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/health")
     async def health() -> dict:
         """Is the Head itself up? Says nothing about the model server."""
-        return {"status": "ok", "upstream": settings.upstream}
+        return {"status": "ok", "version": __version__, "upstream": settings.upstream}
 
     return app
 

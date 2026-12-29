@@ -22,13 +22,27 @@ answer as before. The difference is that there is now code in the middle.
 - **Reads each call** on the way: whether it is a *punt* (a question the local
   model handed up) or a memory extraction, what the local model wrote, and what
   context it attached.
-- **Notes likely repeats:** a punt within 3 seconds of the last answer to the
-  same caller. It only notes them; nothing is blocked.
+- **Points out likely repeats** on the console: a punt within 3 seconds of the
+  last answer to the same caller. Nothing is blocked.
 - **Fails clearly.** If the model server is down or slow, the caller gets an
   error that says so, just before the Sensory Arm's own 30-second limit.
 - **Keeps a ledger:** one line per call.
 
 There is no model inside the Head. It is plain code.
+
+## What this version is, and is not
+
+- **The ledger is an observation log.** It notes what comes in and what goes
+  out, with no interpretation added. It is not a work queue, and nothing is run
+  or resumed from it.
+- **The chat endpoint is open to any Pepa subsystem that needs it.** As
+  subsystems evolve, they move to other endpoints. The Sensory Arm is the first
+  user. It is planned to get a switch between this plain endpoint and a smarter
+  mode based on the Agent2Agent (A2A) protocol. Neither the switch nor that mode
+  is built yet.
+- **This version is not a memory manager.** Memory extractions pass through it,
+  but it is only a paper pusher: it does not judge, change or store memories.
+  That may change as Pepa evolves.
 
 ## Run it
 
@@ -52,6 +66,16 @@ integration's External LLM Base URL to `http://<this-machine>:8200/v1`.
 > **The Head has no login of its own.** With `HEAD_HOST=0.0.0.0`, any device on
 > the network can use it. Keep it on a trusted home network.
 
+## Going around the Head
+
+If the Head is down or misbehaving, the calls that pass through it fail, even if
+the model server is fine. To take it out of the path, set the Sensory Arm's
+External LLM Base URL back to the model server's own address, the same one as
+`HEAD_UPSTREAM`. Nothing else changes, and calls made that way are missing from
+the ledger.
+
+Simple commands, such as turning on a light, do not pass through the Head.
+
 ## Settings
 
 All are environment variables.
@@ -71,15 +95,23 @@ All are environment variables.
 |---|---|
 | `POST /v1/chat/completions` | Reads the call, forwards it and records it |
 | `GET /v1/models` | Passes through the model server's list |
-| `GET /health` | Says whether the Head itself is up |
+| `GET /health` | Says whether the Head itself is up, and its version |
 
 ## The ledger and privacy
 
-Each call adds one line of JSON to `ledger/calls.jsonl`: when, who called, what
-kind of call, which model, how it ended and how long it took.
+Each call adds one line of JSON to `ledger/calls.jsonl`: when it ended, who
+called, which model, how it ended, how long it took and how big it was. It also
+carries a call ID and the version of the Head that wrote it.
 
-What was said is left out by default, because these calls carry household
-conversations. `HEAD_LOG_BODIES=1` adds it, both to the ledger and to the
+The caller is a network address. One Home Assistant is one caller, whoever is
+speaking.
+
+The console also shows two guesses that stay out of the ledger: the kind of
+call, taken from the wording the Sensory Arm uses today, and a possible repeat,
+taken from timing alone.
+
+What was said is opt-in. It is left out by default, because these calls carry
+household conversations. `HEAD_LOG_BODIES=1` adds it, both to the ledger and to the
 console. Git ignores the ledger, so it stays on the machine that ran the Head.
 
 ## Tests
@@ -105,6 +137,10 @@ The tests use a fake model server, so they need no network and no model.
 The proposed design is open for comments:
 [Head Call for Review](https://ai4aging.org/head/head-call-for-review/).
 Most of it is not built. This repository holds what works so far.
+
+## Versions
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md), newest first.
 
 ## License
 
